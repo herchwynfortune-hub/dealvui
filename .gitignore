@@ -22,7 +22,17 @@
 
 # misc
 .DS_Store
+
+# private keys / certs -- never commit these to the remote
 *.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
 
 # debug
 npm-debug.log*
