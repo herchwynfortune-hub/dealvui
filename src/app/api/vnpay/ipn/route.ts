@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
   const voucherRows = items.flatMap((item) =>
     Array.from({ length: item.quantity }, () => ({
       order_item_id: item.id,
-      deal_id: item.deal_id,
+      deal_tier_id: item.deal_tier_id,
       code: generateVoucherCode(),
     })),
   )

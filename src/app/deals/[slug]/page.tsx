@@ -17,6 +17,10 @@ export default async function DealDetailPage({ params }: { params: Promise<{ slu
   const reviews = await listDealReviews(supabase, deal.id)
   const avgRating = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null
 
+  const cheapestTier = deal.tiers.reduce((min, t) => (t.deal_price < min.deal_price ? t : min), deal.tiers[0])
+  const totalSold = deal.tiers.reduce((sum, t) => sum + t.quantity_sold, 0)
+  const totalCapacity = deal.tiers.reduce((sum, t) => sum + t.quantity_total, 0)
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
       <div className="grid gap-8 md:grid-cols-2">
@@ -44,14 +48,16 @@ export default async function DealDetailPage({ params }: { params: Promise<{ slu
           )}
 
           <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-3xl font-black text-dv-red">{formatVnd(deal.deal_price)}</span>
-            {deal.original_price > deal.deal_price && (
-              <span className="text-lg text-dv-grey line-through">{formatVnd(deal.original_price)}</span>
+            <span className="text-3xl font-black text-dv-red">
+              {deal.tiers.length > 1 ? `Từ ${formatVnd(cheapestTier.deal_price)}` : formatVnd(cheapestTier.deal_price)}
+            </span>
+            {cheapestTier.original_price > cheapestTier.deal_price && (
+              <span className="text-lg text-dv-grey line-through">{formatVnd(cheapestTier.original_price)}</span>
             )}
           </div>
 
           <p className="mt-1 text-sm text-dv-grey">
-            Đã bán {deal.quantity_sold}/{deal.quantity_total}
+            Đã bán {totalSold}/{totalCapacity}
           </p>
 
           <div className="mt-6">

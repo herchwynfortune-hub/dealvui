@@ -37,6 +37,7 @@ export async function createPendingOrder(
       items.map((i) => ({
         order_id: order.id,
         deal_id: i.dealId,
+        deal_tier_id: i.tierId,
         unit_price: i.dealPrice,
         quantity: i.quantity,
         subtotal: i.dealPrice * i.quantity,

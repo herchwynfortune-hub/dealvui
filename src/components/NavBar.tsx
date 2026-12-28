@@ -26,9 +26,9 @@ export function NavBar() {
               Kênh người bán
             </Link>
           )}
-          {profile?.role === 'admin' && (
-            <Link href="/admin/deals" className="text-dv-pale-yellow hover:text-dv-yellow">
-              Quản trị
+          {profile && ['admin', 'sales', 'city_planning', 'editorial', 'qa'].includes(profile.role) && (
+            <Link href="/internal/deals" className="text-dv-pale-yellow hover:text-dv-yellow">
+              Nội bộ
             </Link>
           )}
         </nav>

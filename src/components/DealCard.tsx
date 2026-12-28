@@ -6,9 +6,10 @@ function formatVnd(amount: number): string {
 }
 
 export function DealCard({ deal }: { deal: DealWithRelations }) {
-  const discountPercent = Math.round(100 - (deal.deal_price / deal.original_price) * 100)
+  const cheapestTier = deal.tiers.reduce((min, t) => (t.deal_price < min.deal_price ? t : min), deal.tiers[0])
+  const discountPercent = Math.round(100 - (cheapestTier.deal_price / cheapestTier.original_price) * 100)
   const image = deal.images[0]
-  const remaining = deal.quantity_total - deal.quantity_sold
+  const remaining = deal.tiers.reduce((sum, t) => sum + (t.quantity_total - t.quantity_sold), 0)
 
   return (
     <Link
@@ -42,9 +43,11 @@ export function DealCard({ deal }: { deal: DealWithRelations }) {
           {deal.title}
         </h3>
         <div className="flex items-baseline gap-2">
-          <span className="font-black text-dv-red">{formatVnd(deal.deal_price)}</span>
-          {deal.original_price > deal.deal_price && (
-            <span className="text-xs text-dv-grey line-through">{formatVnd(deal.original_price)}</span>
+          <span className="font-black text-dv-red">
+            {deal.tiers.length > 1 ? `Từ ${formatVnd(cheapestTier.deal_price)}` : formatVnd(cheapestTier.deal_price)}
+          </span>
+          {cheapestTier.original_price > cheapestTier.deal_price && (
+            <span className="text-xs text-dv-grey line-through">{formatVnd(cheapestTier.original_price)}</span>
           )}
         </div>
         <span className="mt-2 flex min-h-[46px] items-center justify-center rounded-dv-control bg-dv-black text-[17px] font-extrabold text-dv-yellow">

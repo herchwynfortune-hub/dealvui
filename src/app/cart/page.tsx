@@ -26,7 +26,7 @@ export default function CartPage() {
       <h1 className="mb-6 text-xl font-extrabold text-dv-black">Giỏ hàng</h1>
       <div className="space-y-3">
         {items.map((item) => (
-          <div key={item.dealId} className="flex items-center gap-3 rounded-dv-control border-2 border-dv-black/15 p-3">
+          <div key={item.tierId} className="flex items-center gap-3 rounded-dv-control border-2 border-dv-black/15 p-3">
             <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-dv-badge bg-dv-pale-yellow">
               {item.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -37,16 +37,17 @@ export default function CartPage() {
               <Link href={`/deals/${item.slug}`} className="text-sm font-semibold text-dv-black hover:text-dv-red">
                 {item.title}
               </Link>
+              <p className="text-xs text-dv-grey">{item.tierLabel}</p>
               <p className="text-sm font-bold text-dv-red">{formatVnd(item.dealPrice)}</p>
             </div>
             <input
               type="number"
               min={1}
               value={item.quantity}
-              onChange={(e) => setQuantity(item.dealId, Number(e.target.value))}
+              onChange={(e) => setQuantity(item.tierId, Number(e.target.value))}
               className="w-16 rounded-dv-control border-2 border-dv-black/15 px-2 py-1 text-sm"
             />
-            <button onClick={() => removeItem(item.dealId)} className="text-sm font-semibold text-dv-grey hover:text-dv-red">
+            <button onClick={() => removeItem(item.tierId)} className="text-sm font-semibold text-dv-grey hover:text-dv-red">
               Xóa
             </button>
           </div>

@@ -5,7 +5,8 @@ const DEAL_WITH_RELATIONS_SELECT = `
   *,
   merchant:merchants(id, business_name, logo_url),
   category:categories(id, name, slug),
-  city:cities(id, name, slug)
+  city:cities(id, name, slug),
+  tiers:deal_tiers(*)
 `
 
 export interface DealFilters {
@@ -18,6 +19,11 @@ export interface DealFilters {
   categoryId?: string
   query?: string
   limit?: number
+}
+
+function withOrderedTiers<T extends { tiers?: { sort_order: number }[] }>(deal: T): T {
+  deal.tiers?.sort((a, b) => a.sort_order - b.sort_order)
+  return deal
 }
 
 /** Public browsing: RLS already restricts this to status='active' deals
@@ -35,26 +41,43 @@ export async function listActiveDeals(supabase: SupabaseClient, filters: DealFil
 
   const { data, error } = await q
   if (error) throw error
-  return data as unknown as DealWithRelations[]
+  return (data as unknown as DealWithRelations[]).map(withOrderedTiers)
 }
 
 export async function getDealBySlug(supabase: SupabaseClient, slug: string): Promise<DealWithRelations | null> {
   const { data } = await supabase.from('deals').select(DEAL_WITH_RELATIONS_SELECT).eq('slug', slug).single()
-  return (data as unknown as DealWithRelations) ?? null
+  return data ? withOrderedTiers(data as unknown as DealWithRelations) : null
 }
 
-/** Merchant's own deals, any status -- RLS allows this via the owner check. */
-export async function listMerchantDeals(supabase: SupabaseClient, merchantId: string): Promise<Deal[]> {
+/** Merchant's own deals, read-only, any status -- RLS allows this via the
+ * owner check. Deal authoring now lives with Sales/internal staff; this is
+ * just for merchants to see where their deal is in the pipeline. */
+export async function listMerchantDeals(supabase: SupabaseClient, merchantId: string): Promise<DealWithRelations[]> {
   const { data, error } = await supabase
     .from('deals')
-    .select('*')
+    .select(DEAL_WITH_RELATIONS_SELECT)
     .eq('merchant_id', merchantId)
     .order('created_at', { ascending: false })
   if (error) throw error
-  return data
+  return (data as unknown as DealWithRelations[]).map(withOrderedTiers)
 }
 
-export interface NewDealInput {
+export async function listDealsByStatus(supabase: SupabaseClient, status: DealStatus): Promise<DealWithRelations[]> {
+  const { data, error } = await supabase
+    .from('deals')
+    .select(DEAL_WITH_RELATIONS_SELECT)
+    .eq('status', status)
+    .order('updated_at', { ascending: true })
+  if (error) throw error
+  return (data as unknown as DealWithRelations[]).map(withOrderedTiers)
+}
+
+export async function getDealById(supabase: SupabaseClient, dealId: string): Promise<DealWithRelations | null> {
+  const { data } = await supabase.from('deals').select(DEAL_WITH_RELATIONS_SELECT).eq('id', dealId).single()
+  return data ? withOrderedTiers(data as unknown as DealWithRelations) : null
+}
+
+export interface DealContentInput {
   merchant_id: string
   category_id: string | null
   city_id: string | null
@@ -64,55 +87,35 @@ export interface NewDealInput {
   terms: string
   fine_print: string
   images: string[]
-  original_price: number
-  deal_price: number
-  quantity_total: number
+  commission_percent: number | null
   starts_at: string
   ends_at: string
 }
 
-export async function createDeal(supabase: SupabaseClient, input: NewDealInput): Promise<Deal> {
+/** Sales creates a deal directly in 'draft' -- RLS's deals_insert_sales
+ * policy requires created_by = auth.uid(), status = 'draft'. */
+export async function createDraftDeal(
+  supabase: SupabaseClient,
+  input: DealContentInput,
+  createdBy: string,
+): Promise<Deal> {
   const { data, error } = await supabase
     .from('deals')
-    .insert({ ...input, status: 'pending_review' satisfies DealStatus })
+    .insert({ ...input, status: 'draft' satisfies DealStatus, created_by: createdBy })
     .select()
     .single()
   if (error) throw error
   return data
 }
 
-export async function updateDeal(supabase: SupabaseClient, dealId: string, input: Partial<NewDealInput>): Promise<Deal> {
-  // Any edit sends an active/rejected deal back to pending_review for re-approval.
-  const { data, error } = await supabase
-    .from('deals')
-    .update({ ...input, status: 'pending_review' satisfies DealStatus, rejection_reason: null })
-    .eq('id', dealId)
-    .select()
-    .single()
+/** Updates a draft deal's content fields without changing its stage --
+ * only valid while status='draft', matching deals_update_sales_draft. */
+export async function updateDraftDeal(
+  supabase: SupabaseClient,
+  dealId: string,
+  input: Partial<DealContentInput>,
+): Promise<Deal> {
+  const { data, error } = await supabase.from('deals').update(input).eq('id', dealId).select().single()
   if (error) throw error
   return data
-}
-
-/** Admin-only in practice (RLS enforces it) -- approve a pending deal. */
-export async function approveDeal(supabase: SupabaseClient, dealId: string): Promise<void> {
-  const { error } = await supabase.from('deals').update({ status: 'active' satisfies DealStatus }).eq('id', dealId)
-  if (error) throw error
-}
-
-export async function rejectDeal(supabase: SupabaseClient, dealId: string, reason: string): Promise<void> {
-  const { error } = await supabase
-    .from('deals')
-    .update({ status: 'rejected' satisfies DealStatus, rejection_reason: reason })
-    .eq('id', dealId)
-  if (error) throw error
-}
-
-export async function listPendingDeals(supabase: SupabaseClient): Promise<DealWithRelations[]> {
-  const { data, error } = await supabase
-    .from('deals')
-    .select(DEAL_WITH_RELATIONS_SELECT)
-    .eq('status', 'pending_review')
-    .order('created_at', { ascending: true })
-  if (error) throw error
-  return data as unknown as DealWithRelations[]
 }

@@ -67,9 +67,9 @@ export default function CheckoutPage() {
 
       <div className="space-y-2 rounded-dv-control border-2 border-dv-black/15 p-4">
         {items.map((item) => (
-          <div key={item.dealId} className="flex justify-between text-sm text-dv-black">
+          <div key={item.tierId} className="flex justify-between text-sm text-dv-black">
             <span>
-              {item.title} × {item.quantity}
+              {item.title} ({item.tierLabel}) × {item.quantity}
             </span>
             <span>{formatVnd(item.dealPrice * item.quantity)}</span>
           </div>
